@@ -1534,8 +1534,9 @@ def test_image_docker_command_ignore_implicit_symlinks(builder_version, servicer
 
 
 @pytest.mark.parametrize("use_dockerfile", (True, False))
+@pytest.mark.parametrize("exception", ("", "!top/data.txt", "!/top/data.txt"))
 @pytest.mark.usefixtures("tmp_cwd")
-def test_image_dockerfile_copy_auto_dockerignore(builder_version, servicer, client, use_dockerfile):
+def test_image_dockerfile_copy_auto_dockerignore(builder_version, servicer, client, use_dockerfile, exception):
     rel_top_dir = Path("top")
     rel_top_dir.mkdir()
     (rel_top_dir / "data.txt").write_text("world")
@@ -1545,7 +1546,7 @@ def test_image_dockerfile_copy_auto_dockerignore(builder_version, servicer, clie
 
     # automatically find the .dockerignore file
     dockerignore = Path(".") / ".dockerignore"
-    dockerignore.write_text("**/*.txt")
+    dockerignore.write_text(f"**/*.txt\n{exception}\n", encoding="utf-8")
 
     if use_dockerfile:
         image = Image.from_dockerfile(dockerfile)
@@ -1559,7 +1560,10 @@ def test_image_dockerfile_copy_auto_dockerignore(builder_version, servicer, clie
     assert f"COPY {rel_top_dir} /dummy" in layers[layer].dockerfile_commands
     mount_id = layers[layer].context_mount_id
     files = {Path(fn) for fn in servicer.mount_contents[mount_id].keys()}
-    assert files == {Path("/") / rel_top_dir / "Dockerfile", Path("/") / rel_top_dir / "file.py"}
+    expected = {Path("/") / rel_top_dir / "Dockerfile", Path("/") / rel_top_dir / "file.py"}
+    if exception:
+        expected.add(Path("/") / rel_top_dir / "data.txt")
+    assert files == expected
 
 
 @pytest.mark.parametrize("use_dockerfile", (True, False))
