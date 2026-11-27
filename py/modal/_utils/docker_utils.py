@@ -1,4 +1,5 @@
 # Copyright Modal Labs 2024
+import os
 import re
 import shlex
 from collections.abc import Sequence
@@ -112,11 +113,10 @@ def splittable_from_line_index(dockerfile_lines: Sequence[str]) -> int | None:
 
 def find_dockerignore_file(context_directory: Path, dockerfile_path: Path | None = None) -> Path | None:
     """
-    Find dockerignore file relative to current context directory
-    and if dockerfile path is provided, check if specific <dockerfile_name>.dockerignore
-    file exists in the same directory as <dockerfile_name>
-    Finds the most specific dockerignore file that exists.
+    Find the most specific dockerignore file within the build context.
+    Relative paths are interpreted from the current working directory.
     """
+    context_directory = Path(os.path.abspath(context_directory))
 
     def valid_dockerignore_file(fp):
         # fp has to exist
@@ -131,6 +131,7 @@ def find_dockerignore_file(context_directory: Path, dockerfile_path: Path | None
     generic_name = ".dockerignore"
     possible_locations = []
     if dockerfile_path:
+        dockerfile_path = Path(os.path.abspath(dockerfile_path))
         specific_name = f"{dockerfile_path.name}.dockerignore"
         # 1. check if specific <dockerfile_name>.dockerignore file exists in the same directory as <dockerfile_name>
         possible_locations.append(dockerfile_path.parent / specific_name)

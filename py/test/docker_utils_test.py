@@ -160,6 +160,19 @@ def test_prefer_specific_cwd_dockerignore_file():
         assert find_dockerignore_file(test_cwd / tmp_dir, dockerfile_path) != generic_dockerignore_path
 
 
+@pytest.mark.parametrize("ignore_name", ["Dockerfile.dockerignore", ".dockerignore"])
+def test_find_dockerignore_next_to_relative_dockerfile(tmp_path, monkeypatch, ignore_name):
+    monkeypatch.chdir(tmp_path)
+    dockerfile_path = Path("context") / "project" / "Dockerfile"
+    dockerfile_path.parent.mkdir(parents=True)
+    dockerfile_path.write_text("COPY . /dummy")
+    (tmp_path / "context" / ".dockerignore").write_text("*.py")
+    dockerignore_path = tmp_path / dockerfile_path.parent / ignore_name
+    dockerignore_path.write_text("*.txt")
+
+    assert find_dockerignore_file(tmp_path / "context", dockerfile_path) == dockerignore_path
+
+
 @pytest.mark.usefixtures("tmp_cwd")
 def test_dont_find_nested_dockerignore_file():
     test_cwd = Path.cwd()
